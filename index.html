@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Hex Arena — 6P Hidden Trap & 15Q</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;font-family:system-ui,-apple-system,sans-serif}
+  html,body{height:100%}
+  body{background:#060a12;color:#f8fafc;min-height:100dvh;display:flex;justify-content:center;padding:max(6px,env(safe-area-inset-top)) 7px max(6px,env(safe-area-inset-bottom));overflow-x:hidden}
+  .app{width:100%;max-width:540px;display:flex;flex-direction:column;gap:7px}
+  .top,.room-bar,.mode-bar{display:flex;justify-content:space-between;align-items:center;background:#111827;border:1px solid #1f2937;border-radius:12px;padding:7px 9px;gap:6px;flex-wrap:wrap;transition:all .18s ease}
+  .chips{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+  .chip,.btn,select.sel,input.inp{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:5px 8px;font-size:11px;font-weight:800;cursor:pointer}
+  input.inp{cursor:text;background:#090f1c;user-select:text;-webkit-user-select:text}
+  .chip:disabled,.btn:disabled,select.sel:disabled{opacity:.42;cursor:not-allowed}
+  .chip.on,.btn.pri{background:#2563eb;border-color:#60a5fa;color:#fff}
+  .btn.start{background:#16a34a;border-color:#4ade80;color:#fff}
+  .room-in{width:76px;letter-spacing:1px;text-transform:uppercase}
+  .name-in{width:92px}
+  .room-status,.mode-note{font-size:10px;color:#94a3b8}
+  .mode-pair{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:800;flex-wrap:wrap}
+
+  /* Maç başlayınca üst çubuklar daralıp/kaybolup ekran üste toplanır */
+  .app.in-match .room-bar,
+  .app.in-match .mode-bar,
+  .app.in-match .top .chips,
+  .app.in-match #subInfo,
+  .app.in-match .ad-banner{display:none}
+  .app.in-match .top{padding:5px 9px;border-radius:10px}
+  .app.in-match .top::after{content:attr(data-compact);font-size:10px;color:#94a3b8;font-weight:700}
+
+  .hex-stage{position:relative;height:256px;background:radial-gradient(circle at center,#172554 0%,#090f1c 75%);border:1px solid #1f2937;border-radius:16px;overflow:hidden;flex-shrink:0}
+  .hex{position:absolute;width:23px;height:27px;clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);display:flex;align-items:center;justify-content:center;font-size:7px;font-weight:900;background:#1e293b;color:#64748b;transition:background .15s,transform .15s}
+  .hex.center{outline:2px solid #facc15;color:#fde047;z-index:4;font-size:11px}
+  .hex.exploded{background:#3f1422;color:#fda4af;box-shadow:inset 0 0 0 1px rgba(251,113,133,.55);z-index:2;font-size:8px}
+  .hex.trail.p0{background:rgba(37,99,235,.34);color:#bfdbfe;z-index:1}
+  .hex.trail.p1{background:rgba(225,29,72,.34);color:#fecdd3;z-index:1}
+  .hex.trail.p2{background:rgba(22,163,74,.34);color:#bbf7d0;z-index:1}
+  .hex.trail.p3{background:rgba(147,51,234,.34);color:#e9d5ff;z-index:1}
+  .hex.trail.p4{background:rgba(234,88,12,.34);color:#fed7aa;z-index:1}
+  .hex.trail.p5{background:rgba(8,145,178,.34);color:#a5f3fc;z-index:1}
+  .hex.head.p0{background:#2563eb;color:#eff6ff;z-index:4;box-shadow:0 0 0 1px #93c5fd}
+  .hex.head.p1{background:#e11d48;color:#fff1f2;z-index:4;box-shadow:0 0 0 1px #fda4af}
+  .hex.head.p2{background:#16a34a;color:#f0fdf4;z-index:4;box-shadow:0 0 0 1px #86efac}
+  .hex.head.p3{background:#9333ea;color:#faf5ff;z-index:4;box-shadow:0 0 0 1px #d8b4fe}
+  .hex.head.p4{background:#ea580c;color:#fff7ed;z-index:4;box-shadow:0 0 0 1px #fdba74}
+  .hex.head.p5{background:#0891b2;color:#ecfeff;z-index:4;box-shadow:0 0 0 1px #67e8f9}
+  .hex.hit{animation:shake .28s ease}
+  @keyframes shake{0%,100%{transform:translate(var(--tx),var(--ty)) scale(1)}35%{transform:translate(calc(var(--tx) - 4px),calc(var(--ty) + 2px)) scale(1.25)}70%{transform:translate(calc(var(--tx) + 4px),calc(var(--ty) - 2px)) scale(1.25)}}
+
+  .burst{position:absolute;width:64px;height:64px;pointer-events:none;transform:translate(-50%,-50%) scale(.2);opacity:0;z-index:10}
+  .burst.show{animation:boom .48s ease-out forwards}
+  @keyframes boom{0%{opacity:1;transform:translate(-50%,-50%) scale(.25)}60%{opacity:1;transform:translate(-50%,-50%) scale(1.2)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.65)}}
+
+  .screens{display:grid;grid-template-columns:1fr;gap:6px;flex-shrink:0}
+  .screen{background:#111827;border:2px solid #334155;border-radius:13px;padding:10px;display:flex;flex-direction:column;gap:6px}
+  .s-top{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:800;gap:6px;flex-wrap:wrap}
+  .s-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .timer-bar{width:100%;height:5px;background:#1e293b;border-radius:999px;overflow:hidden}
+  .timer-fill{height:100%;width:100%;background:#38bdf8;transition:width .12s linear,background .2s}
+  .timer-fill.warn{background:#f59e0b}
+  .timer-fill.crit{background:#ef4444}
+  .s-cat{color:#94a3b8;font-size:10px;text-transform:uppercase;display:flex;justify-content:space-between;gap:6px}
+  .trap-note{color:#fb7185;font-weight:800;text-align:right}
+  .s-q{font-size:16px;font-weight:900;text-align:center;min-height:26px;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere}
+  .s-opts{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .s-btn{background:#1e293b;color:#fff;border:1px solid #475569;border-radius:8px;padding:8px 5px;font-size:12px;font-weight:800;cursor:pointer;overflow-wrap:anywhere}
+  .s-btn:disabled{opacity:.55;cursor:not-allowed}
+  .s-btn.ok{background:#16a34a;border-color:#4ade80}
+  .s-btn.bad{background:#dc2626;border-color:#f87171}
+  .s-btn.trap-hit{background:#9f1239;border-color:#fb7185}
+  .s-btn.elim{opacity:.28;text-decoration:line-through;pointer-events:none}
+  .lobby-box{text-align:center;padding:10px 6px;display:flex;flex-direction:column;gap:8px;align-items:center}
+
+  .lb{background:#111827;border:1px solid #1f2937;border-radius:12px;padding:8px 10px;font-size:11px;flex-shrink:0}
+  .row{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #1f2937}
+  .row:last-child{border:0}
+
+  .ad-banner{background:#0b1220;border:1px dashed #334155;border-radius:10px;height:52px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:10px;font-weight:700;letter-spacing:.5px;flex-shrink:0}
+
+  .modal{position:fixed;inset:0;background:rgba(2,6,23,.88);display:none;align-items:center;justify-content:center;padding:16px;z-index:30}
+  .modal.show{display:flex}
+  .card{background:#111827;border:1px solid #334155;border-radius:16px;padding:20px;width:100%;max-width:360px;text-align:center;display:flex;flex-direction:column;gap:10px}
+  .final-board{background:#090f1c;border:1px solid #1f2937;border-radius:12px;padding:8px 10px;text-align:left;font-size:12px;max-height:220px;overflow:auto}
+  .final-row{display:flex;justify-content:space-between;align-items:center;padding:5px 4px;border-bottom:1px solid #1e293b;gap:8px}
+  .final-row:last-child{border:0}
+  .final-row.win-row{background:rgba(250,204,21,.12);border-radius:8px;font-weight:900}
+  .card button{width:100%;padding:11px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-weight:800;cursor:pointer}
+  .card button.sec{background:#16a34a}
+</style>
+</head>
+<body>
+<div class="app" id="appRoot">
+  <div class="room-bar">
+    <div class="chips">
+      <input class="inp name-in" id="playerName" maxlength="12" placeholder="İsmin">
+      <input class="inp room-in" id="roomCode" maxlength="8" placeholder="HEX101">
+      <button class="btn pri" id="btnJoin" type="button">Katıl</button>
+      <button class="btn" id="btnNewRoom" type="button">Yeni Oda</button>
+      <button class="btn" id="btnCopy" type="button">Link</button>
+      <select class="sel" id="uiLangSel" title="App Language"></select>
+    </div>
+    <div class="room-status" id="roomStatus">Hazır</div>
+  </div>
+
+  <div class="mode-bar">
+    <div class="mode-pair">
+      <span id="lblMode">Mod:</span>
+      <button class="chip" id="modeMath" type="button">SADECE MAT</button>
+      <button class="chip on" id="modeMix" type="button">DİL + MAT</button>
+      <select class="sel" id="srcLang"></select>
+      <span>→</span>
+      <select class="sel" id="dstLang"></select>
+      <button class="chip" id="btnSwap" type="button">⇄ Ters</button>
+    </div>
+    <div class="mode-note" id="modeLockNote">Sahip</div>
+  </div>
+
+  <div class="top" id="topBar" data-compact="">
+    <div>
+      <b>Hex Arena</b>
+      <div id="subInfo" style="font-size:10px;color:#94a3b8">r=5 • Center Spiral Traps • 15Q</div>
+    </div>
+    <div class="chips">
+      <button class="btn start" id="btnStart" type="button">▶ Başla</button>
+      <button class="chip" data-d="EASY">Kolay</button>
+      <button class="chip on" data-d="MED">Orta</button>
+      <button class="chip" data-d="HARD">Zor</button>
+      <button class="chip" data-n="1">1P</button>
+      <button class="chip" data-n="2">2P</button>
+      <button class="chip" data-n="3">3P</button>
+      <button class="chip" data-n="4">4P</button>
+      <button class="chip on" data-n="6">6P</button>
+      <button class="chip" id="btnSlot" type="button">BEN: P1</button>
+      <button class="chip" id="btnRandSlot" type="button">🎲 Rnd</button>
+    </div>
+  </div>
+
+  <div class="hex-stage" id="stage">
+    <svg class="burst" id="burst" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="34" fill="none" stroke="#facc15" stroke-width="8" stroke-dasharray="14 8"/>
+      <polygon points="50,4 62,36 96,36 68,56 78,90 50,70 22,90 32,56 4,36 38,36" fill="#fb7185"/>
+    </svg>
+  </div>
+
+  <div class="screens" id="screens"></div>
+
+  <div class="lb">
+    <div style="font-weight:800;margin-bottom:3px" id="lblLb">🏆 Canlı & Skor</div>
+    <div id="lbRows"></div>
+  </div>
+
+  <div class="ad-banner" id="adBannerSlot">AD BANNER SLOT (320×50)</div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="card">
+    <h2 id="mTitle">Şampiyon!</h2>
+    <p id="mDesc" style="color:#cbd5e1;font-size:12px"></p>
+    <div class="final-board" id="mBoard"></div>
+    <button id="mRewardBtn" class="sec" type="button">🎬 Reklam İzle (+1 Eleme)</button>
+    <button id="mBtn" type="button">Yeni Maç</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const RADIUS = 5, MAX_QUESTIONS = 15, TRAP_COUNT = 7;
+  const LB_KEY = 'hex_en_lb_v21', UI_KEY = 'hex_ui_lang_v1', NAME_KEY = 'hex_player_name_v1', MATCH_COUNT_KEY = 'hex_match_count_v1', ELIM_KEY = 'hex_elim_pts_v21';
+  const INTERSTITIAL_EVERY = 10, HISTORY_CAP = 500, NEXT_Q_DELAY = 1800;
+  const WS_ENDPOINT = new URLSearchParams(location.search).get('ws') || '';
+  const $ = id => document.getElementById(id);
+  const clientId = Math.random().toString(36).slice(2, 8);
+
+  const AdManager = {
+    isNative: () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()),
+    async init() {
+      if (this.isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) {
+        try {
+          await window.Capacitor.Plugins.AdMob.initialize({ initializeForTesting: true });
+          this.showBanner();
+        } catch (e) {}
+      }
+    },
+    async showBanner() {
+      if (this.isNative() && window.Capacitor.Plugins?.AdMob) {
+        try {
+          await window.Capacitor.Plugins.AdMob.showBanner({
+            adId: 'ca-app-pub-3940256099942544/6300978111',
+            adSize: 'BANNER',
+            position: 'BOTTOM_CENTER'
+          });
+          $('adBannerSlot').style.display = 'none';
+        } catch (e) {}
+      }
+    },
+    async showInterstitial() {
+      if (this.isNative() && window.Capacitor.Plugins?.AdMob) {
+        try {
+          await window.Capacitor.Plugins.AdMob.prepareInterstitial({
+            adId: 'ca-app-pub-3940256099942544/1033173712'
+          });
+          await window.Capacitor.Plugins.AdMob.showInterstitial();
+        } catch (e) {}
+      }
+    },
+    async showRewarded(onReward) {
+      if (this.isNative() && window.Capacitor.Plugins?.AdMob) {
+        try {
+          await window.Capacitor.Plugins.AdMob.prepareRewardVideoAd({
+            adId: 'ca-app-pub-3940256099942544/5224354917'
+          });
+          const res = await window.Capacitor.Plugins.AdMob.showRewardVideoAd();
+          if (res && onReward) onReward();
+        } catch (e) {}
+      } else if (onReward) {
+        onReward();
+      }
+    }
+  };
+
+  const DIFF_CFG = {
+    EASY: { sec: 6,  gain: 80,  penalty: 20, hitLoss: 40, trapLoss: 50, winBonus: 350, label: { EN:'Easy', TR:'Kolay', DE:'Leicht', FR:'Facile', ES:'Fácil', IT:'Facile', PT:'Fácil', RU:'Легко', AR:'سهل', JA:'初級' } },
+    MED:  { sec: 8,  gain: 110, penalty: 30, hitLoss: 55, trapLoss: 75, winBonus: 420, label: { EN:'Medium', TR:'Orta', DE:'Mittel', FR:'Moyen', ES:'Medio', IT:'Medio', PT:'Médio', RU:'Средне', AR:'متوسط', JA:'中級' } },
+    HARD: { sec: 12, gain: 150, penalty: 45, hitLoss: 75, trapLoss: 100, winBonus: 520, label: { EN:'Hard', TR:'Zor', DE:'Schwer', FR:'Difficile', ES:'Difícil', IT:'Difficile', PT:'Difícil', RU:'Сложно', AR:'صعب', JA:'上級' } }
+  };
+
+  const LANGS = {
+    EN: 'English', TR: 'Türkçe', DE: 'Deutsch', FR: 'Français', ES: 'Español',
+    IT: 'Italiano', PT: 'Português', RU: 'Русский', AR: 'العربية', JA: '日本語'
+  };
+  const LANG_CODES = Object.keys(LANGS);
+
+  const MATH_FMT = {
+    EN: { pct: (p,v) => `${p}% of ${v} = ?`, mod: (a,b) => `${a} mod ${b} = ?` },
+    TR: { pct: (p,v) => `${v} sayısının %${p}'ı = ?`, mod: (a,b) => `${a} bölü ${b} kalanı = ?` },
+    DE: { pct: (p,v) => `${p}% von ${v} = ?`, mod: (a,b) => `${a} Modulo ${b} = ?` },
+    FR: { pct: (p,v) => `${p}% de ${v} = ?`, mod: (a,b) => `${a} modulo ${b} = ?` },
+    ES: { pct: (p,v) => `${p}% de ${v} = ?`, mod: (a,b) => `${a} módulo ${b} = ?` },
+    IT: { pct: (p,v) => `${p}% di ${v} = ?`, mod: (a,b) => `${a} modulo ${b} = ?` },
+    PT: { pct: (p,v) => `${p}% de ${v} = ?`, mod: (a,b) => `${a} módulo ${b} = ?` },
+    RU: { pct: (p,v) => `${p}% от ${v} = ?`, mod: (a,b) => `${a} по модулю ${b} = ?` },
+    AR: { pct: (p,v) => `${p}% من ${v} = ?`, mod: (a,b) => `باقي ${a} على ${b} = ?` },
+    JA: { pct: (p,v) => `${v} の ${p}% = ?`, mod: (a,b) => `${a} ÷ ${b} の余り = ?` }
+  };
+
+  const UI_I18N = {
+    EN: { namePh:'Your Name', join:'Join', newRoom:'New Room', link:'Link', mode:'Mode:', mathOnly:'MATH ONLY', langMath:'LANG + MATH', swap:'⇄ Swap', lb:'🏆 Live & Best', me:'ME', rnd:'🎲 Rnd', elimBtn:'✂️ Elim', adElim:'+🎬 Elim', steps:'Q', win:'Winner!', newMatch:'New Match', rewardBtn:'🎬 Watch Ad (+1 Elim)', botAuto:'Bots active in 2P–6P', soloAuto:'Solo mode (1P)', copied:'Link copied', hostCtrl:'Host', locked:'Locked', mathCat:'MATH', start:'▶ Start', running:'● Live', waitHost:'Press Start (15Q • Hidden Traps • Crown)', waitPeer:'Waiting for host to press Start', botTag:'BOT', trapWarn:'Hidden traps active', trapMsg:'💥 TRAP! Voided & stepped back', rtl:false },
+    TR: { namePh:'İsmin', join:'Katıl', newRoom:'Yeni Oda', link:'Link', mode:'Mod:', mathOnly:'SADECE MAT', langMath:'DİL + MAT', swap:'⇄ Ters', lb:'🏆 Canlı & Skor', me:'BEN', rnd:'🎲 Rnd', elimBtn:'✂️ Ele', adElim:'+🎬 Eleme', steps:'Soru', win:'Kazandı!', newMatch:'Yeni Maç', rewardBtn:'🎬 Reklam İzle (+1 Eleme)', botAuto:'2P–6P: Bot rakipler aktif', soloAuto:'Tekli mod (1P)', copied:'Link kopyalandı', hostCtrl:'Sahip', locked:'Kilitli', mathCat:'MATEMATİK', start:'▶ Başla', running:'● Canlı', waitHost:'Başla\'ya bas (15 Soru • Gizli Tuzak • 👑)', waitPeer:'Sahibin Başla\'ya basması bekleniyor', botTag:'BOT', trapWarn:'Gizli tuzaklar aktif', trapMsg:'💥 TUZAK! Sayılmadı, geri döndün', rtl:false }
+  };
+
+  const P_CFG = [
+    { name:'Blue',   color:'#2563eb', start:'-5,0' },
+    { name:'Red',    color:'#e11d48', start:'5,0' },
+    { name:'Green',  color:'#16a34a', start:'0,5' },
+    { name:'Purple', color:'#9333ea', start:'0,-5' },
+    { name:'Orange', color:'#ea580c', start:'-5,5' },
+    { name:'Cyan',   color:'#0891b2', start:'5,-5' }
+  ];
+
+  const RAW_WORDS = [
+    ['Brave','Cesur','Mutig','Courageux','Valiente','Coraggioso','Corajoso','Храбрый','شجاع','勇敢'],
+    ['River','Nehir','Fluss','Rivière','Río','Fiume','Rio','Река','نهر','川'],
+    ['Shield','Kalkan','Schild','Bouclier','Escudo','Scudo','Escudo','Щит','درع','盾'],
+    ['Bridge','Köprü','Brücke','Pont','Puente','Ponte','Ponte','Мост','جسر','橋'],
+    ['Storm','Fırtına','Sturm','Tempête','Tormenta','Tempesta','Tempesta','Шторм','عاصفة','嵐'],
+    ['Dream','Rüya','Traum','Rêve','Sueño','Sogno','Sonho','Сон','حلم','夢'],
+    ['Light','Işık','Licht','Lumière','Luz','Luce','Luz','Свет','نور','光'],
+    ['Forest','Orman','Wald','Forêt','Bosque','Foresta','Floresta','Лес','غابة','森'],
+    ['Compass','Pusula','Kompass','Boussole','Brújula','Bussola','Bússola','Компас','بوصلة','羅針盤'],
+    ['Mirror','Ayna','Spiegel','Miroir','Espejo','Specchio','Espelho','Зеркало','مرآة','鏡'],
+    ['Wave','Dalga','Welle','Vague','Ola','Onda','Onda','Волна','موجة','波'],
+    ['Key','Anahtar','Schlüssel','Clé','Llave','Chiave','Chave','Ключ','مفتاح','鍵'],
+    ['Treasure','Hazine','Schatz','Trésor','Tesoro','Tesoro','Tesouro','Сокровище','كنز','宝'],
+    ['Star','Yıldız','Stern','Étoile','Estrella','Stella','Estrela','Звезда','نجمة','星'],
+    ['Cloud','Bulut','Wolke','Nuage','Nube','Nuvola','Nuvem','Облако','سحابة','雲'],
+    ['Summit','Zirve','Gipfel','Sommet','Cumbre','Vetta','Cume','Вершина','قمة','頂上'],
+    ['Valley','Vadi','Tal','Vallée','Valle','Valle','Vale','Долина','وادي','谷'],
+    ['Desert','Çöl','Wüste','Désert','Desierto','Deserto','Deserto','Пустыня','صحراء','砂漠'],
+    ['Ocean','Okyanus','Ozean','Océan','Océano','Oceano','Oceano','Океан','محيط','海'],
+    ['Fire','Ateş','Feuer','Feu','Fuego','Fuoco','Fogo','Огонь','نار','火'],
+    ['Water','Su','Wasser','Eau','Agua','Acqua','Água','Вода','ماء','水'],
+    ['Sun','Güneş','Sonne','Soleil','Sol','Sole','Sol','Солнце','شمس','太陽'],
+    ['Moon','Ay','Mond','Lune','Luna','Luna','Lua','Луна','قمر','月'],
+    ['Tower','Kule','Turm','Tour','Torre','Torre','Torre','Башня','برج','塔'],
+    ['Journey','Yolculuk','Reise','Voyage','Viaje','Viaggio','Viagem','Путешествие','رحلة','旅'],
+    ['Wisdom','Bilgelik','Weisheit','Sagesse','Sabiduría','Saggezza','Sabedoria','Мудрость','حكمة','知恵'],
+    ['Thunder','Gök gürültüsü','Donner','Tonnerre','Trueno','Tuono','Trovão','Гром','رعد','雷'],
+    ['Garden','Bahçe','Garten','Jardin','Jardín','Giardino','Jardim','Сад','حديقة','庭'],
+    ['Shadow','Gölge','Schatten','Ombre','Sombra','Ombra','Sombra','Тень','ظل','影'],
+    ['Horizon','Ufuk','Horizont','Horizon','Horizonte','Orizzonte','Horizonte','Горизонт','أفق','地平線'],
+    ['Anchor','Çapa','Anker','Ancre','Ancla','Ancora','Âncora','Якорь','مرساة','錨'],
+    ['Lantern','Fener','Laterne','Lanterne','Linterna','Lanterna','Lanterna','Фонарь','فانوس','提灯']
+  ];
+
+  const ADJ_MODS = [
+    ['',''],['Ancient','Kadim'],['Golden','Altın'],['Silver','Gümüş'],['Wild','Vahşi'],
+    ['Silent','Sessiz'],['Swift','Hızlı'],['Deep','Derin'],['Bright','Parlak'],['Dark','Karanlık'],
+    ['Iron','Demir'],['Crystal','Kristal'],['North','Kuzey'],['South','Güney'],['East','Doğu'],
+    ['West','Batı'],['High','Yüksek'],['Lost','Kayıp'],['Royal','Kraliyet'],['Swift','Çevik'],
+    ['Clear','Berrak'],['Warm','Sıcak'],['Cold','Soğuk'],['Vast','Engin'],['Hidden','Gizli'],
+    ['Noble','Asil'],['Sharp','Keskin'],['Soft','Yumuşak'],['Steady','Sabit'],['True','Gerçek']
+  ];
+
+  const LEXICON = (() => {
+    const out = [];
+    for (let i = 0; i < 1000; i++){
+      const base = RAW_WORDS[i % RAW_WORDS.length];
+      const mod = ADJ_MODS[Math.floor(i / RAW_WORDS.length) % ADJ_MODS.length];
+      const obj = {};
+      LANG_CODES.forEach((code, idx) => {
+        const w = base[idx] || base[0];
+        if (i < RAW_WORDS.length || !mod[0]) obj[code] = w;
+        else if (code === 'TR') obj[code] = `${mod[1]} ${w}`;
+        else if (code === 'EN') obj[code] = `${mod[0]} ${w}`;
+        else obj[code] = `${w} (${mod[0]})`;
+      });
+      out.push(obj);
+    }
+    return out;
+  })();
+
+  const COORDS = [];
+  for (let q=-RADIUS;q<=RADIUS;q++) for (let r=-RADIUS;r<=RADIUS;r++){
+    if (Math.abs(q+r)<=RADIUS) COORDS.push({q,r,key:`${q},${r}`});
+  }
+  const COORD_KEYS = COORDS.map(c => c.key);
+  const HEX_DIRS = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+  const hexElMap = new Map();
+
+  function axialToPx(q,r){ const s = 14.2; return { x: Math.sqrt(3)*(q + r/2)*s, y: 1.5*r*s }; }
+  function hexDistToCenter(key){
+    const [q, r] = key.split(',').map(Number);
+    return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+  }
+
+  function mountHexStage(){
+    const stage = $('stage');
+    stage.querySelectorAll('.hex').forEach(e=>e.remove());
+    hexElMap.clear();
+    COORDS.forEach(c=>{
+      const p = axialToPx(c.q, c.r);
+      const el = document.createElement('div');
+      el.className = 'hex' + (c.key==='0,0'?' center':'');
+      const tx = `calc(-50% + ${p.x}px)`, ty = `calc(-50% + ${p.y}px)`;
+      el.style.setProperty('--tx', tx); el.style.setProperty('--ty', ty);
+      el.style.left = '50%'; el.style.top = '50%';
+      el.style.transform = `translate(${tx},${ty})`;
+      stage.appendChild(el);
+      hexElMap.set(c.key, el);
+    });
+  }
+
+  let room = (new URLSearchParams(location.search).get('room') || 'HEX' + Math.floor(100+Math.random()*899)).toUpperCase();
+  let hostId = clientId;
+  let channel = null, ws = null, wsConnected = false;
+
+  let uiLang = (()=>{ try{return localStorage.getItem(UI_KEY)||'TR';}catch{return 'TR';} })();
+  let myName = (()=>{ try{return localStorage.getItem(NAME_KEY)||'';}catch{return '';} })();
+  let matchCount = (()=>{ try{return Number(localStorage.getItem(MATCH_COUNT_KEY)||0);}catch{return 0;} })();
+  let elimPts = (()=>{ try{const v=Number(localStorage.getItem(ELIM_KEY));return Number.isFinite(v)&&v>=0?Math.min(v,5):1;}catch{return 1;} })();
+  let playerNames = P_CFG.map(p => p.name);
+  let peers = [clientId];
+  let slotMap = {};
+  let gameMode = 'MIX';
+  let difficulty = 'EASY';
+  let srcLang = 'EN', dstLang = 'TR';
+  let pCount = 6, mySlot = 0;
+  let matchStarted = false, answerLock = false;
+  let trails = {}, traps = [], explodedTraps = [], pos = [], prevPos = [], qAsked = [], correctCnt = [], scores = [], playerQs = [], elimOpts = [], ended = false;
+  let lastWinnerIdx = 0, lastStatusMsg = '';
+  let botTimer = null, qTimer = null, nextQTimeout = null, qDeadline = 0, qTotalSec = 6;
+  let qSeq = 1;
+  const playerHist = Array.from({ length: 6 }, () => []);
+
+  const t = () => UI_I18N[uiLang] || UI_I18N.EN;
+  const mf = () => MATH_FMT[uiLang] || MATH_FMT.EN;
+  function isHost(){ return clientId === hostId; }
+  function pName(i){
+    if (i !== (mySlot % pCount) && pCount > 1) return `${P_CFG[i].name} (${t().botTag})`;
+    return (playerNames[i] && playerNames[i].trim()) ? playerNames[i].trim() : P_CFG[i].name;
+  }
+  function pTag(i){ const n = pName(i); return n.length > 3 ? n.slice(0,2).toUpperCase() : n.toUpperCase(); }
+  function randInt(a,b){ return a + Math.floor(Math.random()*(b-a+1)); }
+  function shuffle(a){ const x=a.slice(); for(let i=x.length-1;i>0;i--){const j=randInt(0,i);[x[i],x[j]]=[x[j],x[i]];} return x; }
+  function diffSpec(){ return DIFF_CFG[difficulty] || DIFF_CFG.MED; }
+  function round1(n){ return Math.round(n * 10) / 10; }
+  function stopTimers(){
+    clearInterval(qTimer); clearInterval(botTimer); clearTimeout(nextQTimeout);
+    qTimer = null; botTimer = null; nextQTimeout = null;
+  }
+
+  function syncMatchLayout(){
+    const app = $('appRoot');
+    const topBar = $('topBar');
+    const active = matchStarted && !ended;
+    app.classList.toggle('in-match', active);
+    if (active){
+      const dLbl = diffSpec().label[uiLang] || diffSpec().label.EN;
+      topBar.dataset.compact = `${room} • ${pCount}P • ${dLbl}`;
+    } else {
+      topBar.dataset.compact = '';
+    }
+  }
+
+  function saveElimPts(){ try{ localStorage.setItem(ELIM_KEY, String(elimPts)); }catch{} }
+  function bumpMatchCount(){
+    matchCount += 1;
+    try { localStorage.setItem(MATCH_COUNT_KEY, String(matchCount)); } catch {}
+    return matchCount % INTERSTITIAL_EVERY === 0;
+  }
+
+  function buildShareLink(){
+    const base = location.protocol === 'file:' ? 'https://hex-arena.local/index.html' : `${location.origin}${location.pathname}`;
+    const u = new URL(base);
+    u.searchParams.set('room', room);
+    if (WS_ENDPOINT) u.searchParams.set('ws', WS_ENDPOINT);
+    return u.toString();
+  }
+
+  function populateLangSelects(){
+    const opts = LANG_CODES.map(c => `<option value="${c}">${c} — ${LANGS[c]}</option>`).join('');
+    $('srcLang').innerHTML = opts;
+    $('dstLang').innerHTML = opts;
+    $('uiLangSel').innerHTML = LANG_CODES.map(c => `<option value="${c}">${c}</option>`).join('');
+    $('srcLang').value = srcLang;
+    $('dstLang').value = dstLang;
+    $('uiLangSel').value = uiLang;
+  }
+
+  function applyUILang(){
+    const u = t();
+    document.documentElement.lang = uiLang.toLowerCase();
+    document.documentElement.dir = u.rtl ? 'rtl' : 'ltr';
+    $('playerName').placeholder = u.namePh;
+    $('btnJoin').textContent = u.join;
+    $('btnNewRoom').textContent = u.newRoom;
+    $('btnCopy').textContent = u.link;
+    $('lblMode').textContent = u.mode;
+    $('modeMath').textContent = u.mathOnly;
+    $('modeMix').textContent = u.langMath;
+    $('btnSwap').textContent = u.swap;
+    $('lblLb').textContent = u.lb;
+    $('btnSlot').textContent = `${u.me}: P${(mySlot % pCount) + 1}`;
+    $('btnRandSlot').textContent = u.rnd;
+    $('btnStart').textContent = matchStarted ? u.running : u.start;
+    $('mBtn').textContent = u.newMatch;
+    $('mRewardBtn').textContent = u.rewardBtn;
+    updatePermissionsUI();
+    syncMatchLayout();
+    renderLb();
+    renderScreen(false);
+    renderHexes();
+  }
+
+  function updatePermissionsUI(){
+    const u = t();
+    const host = isHost();
+    const langActive = host && gameMode === 'MIX';
+    $('modeMath').disabled = !host;
+    $('modeMix').disabled = !host;
+    document.querySelectorAll('[data-d]').forEach(b => {
+      b.disabled = !host;
+      b.classList.toggle('on', b.dataset.d === difficulty);
+      b.textContent = DIFF_CFG[b.dataset.d].label[uiLang] || DIFF_CFG[b.dataset.d].label.EN;
+    });
+    $('srcLang').disabled = !langActive;
+    $('dstLang').disabled = !langActive;
+    $('btnSwap').disabled = !langActive;
+    $('btnRandSlot').disabled = !host || pCount < 2;
+    $('btnStart').disabled = !host || matchStarted;
+    $('btnStart').textContent = matchStarted ? u.running : u.start;
+    $('modeMath').classList.toggle('on', gameMode === 'MATH');
+    $('modeMix').classList.toggle('on', gameMode === 'MIX');
+
+    const sp = diffSpec();
+    const dLbl = sp.label[uiLang] || sp.label.EN;
+    $('modeLockNote').textContent = host ? `${u.hostCtrl}: ${dLbl} (${sp.sec}s)` : `${u.locked} (${dLbl} • ${sp.sec}s)`;
+    $('subInfo').textContent = `r=5 • ${MAX_QUESTIONS}Q Center Traps • ${pCount > 1 ? u.botAuto : u.soloAuto}`;
+  }
+
+  function registerPeer(id){ if (id && !peers.includes(id)) peers.push(id); }
+
+  function handleIncoming(msg){
+    if (!msg || msg.sender === clientId || msg.room !== room) return;
+    registerPeer(msg.sender);
+    if (msg.type === 'hello'){
+      if (isHost()) sendRoomEvent('state', { state: snapshotState() });
+      else sendRoomEvent('peer', { slot: mySlot % pCount, name: myName || P_CFG[mySlot % pCount].name });
+    }
+    if ((msg.type === 'peer' || msg.type === 'name') && typeof msg.slot === 'number'){
+      playerNames[msg.slot % 6] = String(msg.name || '').slice(0, 12);
+      renderHexes(); renderScreen(false); renderLb();
+    }
+    if (msg.type === 'state') applyRemoteState(msg.state);
+    if (msg.type === 'boom') boomAt(msg.key, false);
+  }
+
+  function connectTransport(){
+    try { if (channel) channel.close(); channel = new BroadcastChannel('hex_arena_room_' + room); channel.onmessage = ev => handleIncoming(ev.data); } catch {}
+    if (ws){ try{ ws.close(); }catch{} ws = null; wsConnected = false; }
+    if (WS_ENDPOINT){
+      try {
+        ws = new WebSocket(WS_ENDPOINT);
+        ws.onopen = () => { wsConnected = true; updateRoomStatus(); sendRoomEvent('hello', { slot: mySlot % pCount, name: myName }); };
+        ws.onclose = () => { wsConnected = false; updateRoomStatus(); };
+        ws.onmessage = ev => { try { handleIncoming(JSON.parse(ev.data)); } catch {} };
+      } catch {}
+    }
+  }
+
+  function updateRoomStatus(){
+    const net = wsConnected ? 'WS' : 'LOCAL';
+    $('roomStatus').textContent = `${room} • ${net} (${isHost()?t().hostCtrl:t().locked})`;
+  }
+
+  function connectRoom(code, takeHost=false){
+    room = (code || 'HEX101').toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,8) || 'HEX101';
+    if (takeHost) hostId = clientId;
+    peers = [clientId];
+    $('roomCode').value = room;
+    connectTransport();
+    sendRoomEvent('hello', { slot: mySlot % pCount, name: myName });
+    if (myName){ playerNames[mySlot % pCount] = myName; sendRoomEvent('name', { slot: mySlot % pCount, name: myName }); }
+    updateRoomStatus(); updatePermissionsUI(); syncMatchLayout();
+  }
+
+  function sendRoomEvent(type, payload){
+    const packet = { type, room, sender: clientId, hostId, ...payload };
+    try { if (channel) channel.postMessage(packet); } catch {}
+    if (ws && wsConnected){ try { ws.send(JSON.stringify(packet)); } catch {} }
+  }
+
+  function boomAt(key, broadcast=false){
+    const [q,r]=key.split(',').map(Number);
+    const p = axialToPx(q,r);
+    const b = $('burst');
+    b.style.left = `calc(50% + ${p.x}px)`; b.style.top = `calc(50% + ${p.y}px)`;
+    b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+    if (broadcast) sendRoomEvent('boom', { key });
+  }
+
+  function generateTraps(){
+    const forbidden = new Set(['0,0', ...P_CFG.map(p => p.start)]);
+    const pool = shuffle(COORD_KEYS.filter(k => !forbidden.has(k)));
+    return pool.slice(0, TRAP_COUNT);
+  }
+
+  function pickNextMove(fromKey, ok){
+    const [q, r] = fromKey.split(',').map(Number);
+    const neighbors = HEX_DIRS
+      .map(([dq, dr]) => `${q + dq},${r + dr}`)
+      .filter(k => hexElMap.has(k) && k !== fromKey);
+    if (!neighbors.length) return fromKey;
+
+    const curDist = hexDistToCenter(fromKey);
+    if (ok){
+      const closer = neighbors.filter(k => hexDistToCenter(k) < curDist);
+      if (closer.length && Math.random() < 0.75) return closer[randInt(0, closer.length - 1)];
+      const sameOrCloser = neighbors.filter(k => hexDistToCenter(k) <= curDist);
+      if (sameOrCloser.length) return sameOrCloser[randInt(0, sameOrCloser.length - 1)];
+    }
+    return neighbors[randInt(0, neighbors.length - 1)];
+  }
+
+  function buildNumOpts(ans, step=1){
+    const isDec = !Number.isInteger(ans);
+    const base = isDec ? round1(ans) : ans;
+    const set = new Set([base]);
+    let guard = 0;
+    while (set.size < 4 && guard++ < 80){
+      const mult = randInt(1, 5) * (Math.random() < 0.5 ? -1 : 1);
+      const cand = isDec ? round1(base + mult * step) : base + mult * step;
+      if (cand !== base && cand >= 0 && Math.abs(cand) < 100000) set.add(cand);
+    }
+    return shuffle([...set]);
+  }
+
+  function formatMathPrompt(q){
+    const f = mf();
+    switch (q.op){
+      case 'add': return `${q.a} + ${q.b} = ?`;
+      case 'sub': return `${q.a} − ${q.b} = ?`;
+      case 'mul': return `${q.a} × ${q.b} = ?`;
+      case 'div': return `${q.a} ÷ ${q.b} = ?`;
+      case 'seqAdd': return `${q.a}, ${q.a+q.b}, ${q.a+q.b*2}, ?`;
+      case 'seqMul': return `${q.a}, ${q.a*q.b}, ${q.a*q.b*q.b}, ?`;
+      case 'linAdd': return `${q.a}x + ${q.b} = ${q.a*q.x+q.b} → x = ?`;
+      case 'linSub': return `${q.a}x − ${q.b} = ${q.a*q.x-q.b} → x = ?`;
+      case 'polyAdd': return `(${q.a} × ${q.b}) + ${q.c} = ?`;
+      case 'polySub': return `(${q.a} × ${q.b}) − ${q.c} = ?`;
+      case 'powAdd': return `${q.a}^${q.b} + ${q.c} = ?`;
+      case 'pct': return f.pct(q.p, q.v);
+      case 'mod': return f.mod(q.a, q.b);
+      default: return '?';
+    }
+  }
+
+  function makeMathQ(){
+    const d = difficulty, seed = (qSeq++ * 7919) % 997;
+    let q = { key:'', type:'math', diff:d, ans:0, opts:[] }, step = 2;
+    if (d === 'EASY'){
+      const k = randInt(0,3);
+      if (k===0){ const a=randInt(6,48),b=randInt(5,42); q={op:'add',a,b,ans:a+b}; }
+      else if (k===1){ const a=randInt(24,95),b=randInt(4,a-2); q={op:'sub',a,b,ans:a-b}; }
+      else if (k===2){ const a=randInt(2,9),b=randInt(2,9); q={op:'mul',a,b,ans:a*b}; }
+      else { const b=randInt(2,8),v=randInt(2,10); q={op:'div',a:b*v,b,ans:v}; }
+    } else if (d === 'MED'){
+      const k = randInt(0,5);
+      if (k===0){ const a=randInt(45,290),b=randInt(35,240); q={op:'add',a,b,ans:a+b}; step=7; }
+      else if (k===1){ const a=randInt(140,520),b=randInt(30,a-15); q={op:'sub',a,b,ans:a-b}; step=7; }
+      else if (k===2){ const a=randInt(8,19),b=randInt(6,17); q={op:'mul',a,b,ans:a*b}; step=9; }
+      else if (k===3){ const b=randInt(4,15),v=randInt(7,25); q={op:'div',a:b*v,b,ans:v}; step=3; }
+      else if (k===4){ const a=randInt(3,9),b=randInt(4,11),n=randInt(4,6); q={op:'seqAdd',a,b,n,ans:a+b*n}; step=4; }
+      else { const x=randInt(4,24),a=randInt(2,6),b=randInt(5,30); q={op:'linAdd',a,b,x,ans:x}; step=2; }
+    } else {
+      const k = randInt(0,6);
+      if (k===0){ const a=randInt(14,34),b=randInt(11,29),c=randInt(15,95); q={op:'polyAdd',a,b,c,ans:a*b+c}; step=12; }
+      else if (k===1){ const a=randInt(12,28),b=randInt(8,22),c=randInt(10,75); q={op:'polySub',a,b,c,ans:a*b-c}; step=11; }
+      else if (k===2){ const a=randInt(2,12),b=randInt(2,3),c=randInt(5,40); q={op:'powAdd',a,b,c,ans:Math.pow(a,b)+c}; step=6; }
+      else if (k===3){ const x=randInt(6,35),a=randInt(3,9),b=randInt(12,65); q={op:'linSub',a,b,x,ans:x}; step=3; }
+      else if (k===4){ const p=shuffle([10,20,25,50])[0],v=randInt(60,480); const ans=round1((p*v)/100); q={op:'pct',p,v,ans}; step=Number.isInteger(ans)?6:1.5; }
+      else if (k===5){ const a=randInt(37,199),b=randInt(19,89); q={op:'mod',a,b,ans:a%b}; step=4; }
+      else { const a=randInt(2,7),b=randInt(2,4); q={op:'seqMul',a,b,ans:a*b*b*b}; step=5; }
+    }
+    q.type='math'; q.diff=d; q.key=`m:${d}:${q.op}:${q.ans}:${seed}`; q.opts=buildNumOpts(q.ans, step);
+    return q;
+  }
+
+  function makeVocabQ(pIdx){
+    const effDst = dstLang === srcLang ? (srcLang === 'EN' ? 'TR' : 'EN') : dstLang;
+    for (let i=0;i<50;i++){
+      const entry = LEXICON[randInt(0, LEXICON.length - 1)];
+      const prompt = entry[srcLang], ans = entry[effDst];
+      const key = `v:${difficulty}:${srcLang}:${effDst}:${prompt}`;
+      if (playerHist[pIdx].includes(key)) continue;
+      const pool = LEXICON.map(x => x[effDst]).filter(w => w !== ans);
+      return { key, type:'vocab', diff:difficulty, src:srcLang, dst:effDst, text:`"${prompt}"`, ans, opts:shuffle([ans, ...shuffle(pool).slice(0,3)]) };
+    }
+    return makeMathQ();
+  }
+
+  function makeQForPlayer(pIdx){
+    const hist = playerHist[pIdx];
+    for (let attempt=0;attempt<24;attempt++){
+      const q = (gameMode === 'MATH' || Math.random() < 0.5) ? makeMathQ() : makeVocabQ(pIdx);
+      const sig = q.key.replace(/:seed$/, '');
+      if (!hist.includes(sig)){
+        hist.push(sig); if (hist.length > HISTORY_CAP) hist.shift();
+        return q;
+      }
+    }
+    return makeMathQ();
+  }
+
+  function syncTimerDom(){
+    if (!matchStarted || ended || !qDeadline) return;
+    const rem = Math.max(0, (qDeadline - performance.now()) / 1000);
+    const fill = $('timerFill'), txt = $('timerText');
+    if (fill){
+      const pct = Math.min(100, (rem / Math.max(0.1, qTotalSec)) * 100);
+      fill.style.width = `${pct}%`;
+      fill.className = 'timer-fill' + (pct <= 25 ? ' crit' : pct <= 50 ? ' warn' : '');
+    }
+    if (txt) txt.textContent = `${rem.toFixed(1)}s`;
+  }
+
+  function allPlayersFinished15(){
+    for (let i = 0; i < pCount; i++){
+      if ((qAsked[i] || 0) < MAX_QUESTIONS) return false;
+    }
+    return true;
+  }
+
+  function finishMatch(winnerIdx, bonus=0){
+    if (ended) return;
+    ended = true;
+    stopTimers();
+    syncMatchLayout();
+    let best = winnerIdx;
+    if (best === undefined || best < 0){
+      best = 0;
+      for (let i = 1; i < pCount; i++){
+        if ((scores[i] || 0) > (scores[best] || 0)) best = i;
+      }
+    }
+    if (bonus > 0) scores[best] = (scores[best] || 0) + bonus;
+    saveScore(pName(best), scores[best] || 0);
+    sendRoomEvent('state', { state: snapshotState() });
+    showWin(best);
+  }
+
+  function unlockAndNextQuestion(slotIdx){
+    clearTimeout(nextQTimeout);
+    nextQTimeout = setTimeout(() => {
+      answerLock = false;
+      if (ended || !matchStarted) return;
+      if ((qAsked[slotIdx] || 0) >= MAX_QUESTIONS){
+        if (allPlayersFinished15()) finishMatch();
+        else renderScreen(false);
+        return;
+      }
+      playerQs[slotIdx] = makeQForPlayer(slotIdx);
+      elimOpts[slotIdx] = [];
+      renderScreen(true);
+    }, NEXT_Q_DELAY);
+  }
+
+  function startQuestionTimer(){
+    clearInterval(qTimer);
+    if (!matchStarted || ended || answerLock) return;
+    if ((qAsked[mySlot % pCount] || 0) >= MAX_QUESTIONS) return;
+    qTotalSec = diffSpec().sec;
+    qDeadline = performance.now() + qTotalSec * 1000;
+    syncTimerDom();
+    qTimer = setInterval(() => {
+      if (!matchStarted || ended){ clearInterval(qTimer); qTimer = null; return; }
+      if (answerLock) return;
+      syncTimerDom();
+      if (performance.now() >= qDeadline){
+        clearInterval(qTimer);
+        qTimer = null;
+        answerLock = true;
+        const i = mySlot % pCount;
+        const sp = diffSpec();
+        qAsked[i] = Math.min(MAX_QUESTIONS, (qAsked[i] || 0) + 1);
+        scores[i] = Math.max(0, (scores[i] || 0) - sp.penalty);
+        lastStatusMsg = '';
+        boomAt(pos[i], true);
+        renderHexes(pos[i]);
+        renderLb();
+        sendRoomEvent('state', { state: snapshotState() });
+        if (allPlayersFinished15()){ finishMatch(); return; }
+        unlockAndNextQuestion(i);
+      }
+    }, 100);
+  }
+
+  function eliminateOneOption(){
+    const i = mySlot % pCount;
+    const q = playerQs[i];
+    if (!matchStarted || ended || answerLock || !q || elimPts <= 0) return;
+    const used = elimOpts[i] || [];
+    const candidates = q.opts.filter(o => String(o) !== String(q.ans) && !used.includes(String(o)));
+    if (!candidates.length) return;
+    const pick = String(candidates[randInt(0, candidates.length - 1)]);
+    elimOpts[i] = [...used, pick];
+    elimPts -= 1;
+    saveElimPts();
+    renderScreen(false);
+  }
+
+  function loadLb(){ try{return JSON.parse(localStorage.getItem(LB_KEY))||[];}catch{return[];} }
+  function saveScore(name, pts){
+    try {
+      const list=loadLb(); list.push({name,pts,room,pCount,difficulty}); list.sort((a,b)=>b.pts-a.pts);
+      localStorage.setItem(LB_KEY,JSON.stringify(list.slice(0,5)));
+    } catch {}
+  }
+  function getSortedStandings(){
+    const list = [];
+    for (let i = 0; i < pCount; i++){
+      list.push({ idx: i, name: pName(i), pts: scores[i] || 0, q: qAsked[i] || 0, ok: correctCnt[i] || 0, color: P_CFG[i].color });
+    }
+    list.sort((a,b) => b.pts - a.pts || b.ok - a.ok || a.idx - b.idx);
+    return list;
+  }
+  function renderLb(){
+    const live = getSortedStandings();
+    $('lbRows').innerHTML = live.map((r,i) =>
+      `<div class="row"><span style="color:${r.color}">#${i+1} ${r.name} (${r.q}/${MAX_QUESTIONS} • ✓${r.ok})</span><b>${r.pts}</b></div>`
+    ).join('');
+  }
+
+  function snapshotState(){ return { hostId, gameMode, difficulty, pCount, srcLang, dstLang, matchStarted, trails, traps, explodedTraps, pos, prevPos, qAsked, correctCnt, scores, playerQs, playerNames, slotMap, ended }; }
+  function applyRemoteState(st){
+    if (!st) return;
+    if (st.hostId) hostId = st.hostId;
+    ({ gameMode = 'MIX', difficulty = 'EASY', pCount, srcLang, dstLang, matchStarted = false, trails = {}, traps = [], explodedTraps = [], pos, prevPos = [], qAsked = [], correctCnt = [], scores, playerQs, ended } = st);
+    if (!matchStarted){ clearInterval(qTimer); qDeadline = 0; }
+    elimOpts = Array.from({ length: pCount }, () => []);
+    if (Array.isArray(st.playerNames)) playerNames = st.playerNames.slice(0, 6);
+    if (st.slotMap && typeof st.slotMap === 'object'){
+      slotMap = { ...st.slotMap };
+      if (slotMap[clientId] !== undefined) mySlot = Number(slotMap[clientId]) % pCount;
+    }
+    if (myName) playerNames[mySlot % pCount] = myName;
+    $('srcLang').value = srcLang; $('dstLang').value = dstLang;
+    document.querySelectorAll('[data-n]').forEach(x=>x.classList.toggle('on', Number(x.dataset.n)===pCount));
+    if (ended){ stopTimers(); showWin(scores.indexOf(Math.max(...scores))); }
+    else $('modal').classList.remove('show');
+    updateRoomStatus(); applyUILang(); syncMatchLayout(); renderHexes(); renderLb();
+  }
+
+  function assignRandomSlots(broadcast=true){
+    if (!isHost() && broadcast) return;
+    const pool = shuffle([...Array(pCount).keys()]);
+    const ids = [...new Set([clientId, ...peers])];
+    slotMap = {};
+    ids.forEach((id, idx) => { slotMap[id] = pool[idx % pool.length]; });
+    mySlot = slotMap[clientId] % pCount;
+    if (myName) playerNames[mySlot] = myName;
+    $('btnSlot').textContent = `${t().me}: P${mySlot+1}`;
+    updatePermissionsUI(); renderHexes(); renderScreen(false); renderLb();
+    if (broadcast) sendRoomEvent('state', { state: snapshotState() });
+  }
+
+  function initMatch(broadcast=false, autoStart=false){
+    ended = false; answerLock = false; qDeadline = 0; lastStatusMsg = '';
+    matchStarted = !!autoStart;
+    stopTimers();
+    $('modal').classList.remove('show');
+    $('mRewardBtn').disabled = false;
+    trails = {}; COORD_KEYS.forEach(k => trails[k] = null);
+    traps = generateTraps();
+    explodedTraps = [];
+    pos = []; prevPos = []; qAsked = []; correctCnt = []; scores = []; playerQs = []; elimOpts = [];
+    for (let i=0;i<pCount;i++){
+      const start = P_CFG[i].start;
+      pos.push(start); prevPos.push(start); trails[start] = i;
+      qAsked.push(0); correctCnt.push(0); scores.push(0);
+      playerQs.push(makeQForPlayer(i));
+      elimOpts.push([]);
+    }
+    if (myName) playerNames[mySlot % pCount] = myName;
+    updatePermissionsUI(); syncMatchLayout(); renderHexes(); renderScreen(matchStarted); renderLb();
+    syncBotLoop();
+    if (broadcast) sendRoomEvent('state', { state: snapshotState() });
+  }
+
+  function startMatch(){
+    if (!isHost()) return;
+    matchStarted = true; ended = false; answerLock = false; lastStatusMsg = '';
+    updatePermissionsUI(); syncMatchLayout(); renderScreen(true); renderLb();
+    syncBotLoop();
+    sendRoomEvent('state', { state: snapshotState() });
+  }
+
+  function stepPlayer(pIdx, ok, btn){
+    if (!matchStarted || ended || !playerQs[pIdx]) return false;
+    if ((qAsked[pIdx] || 0) >= MAX_QUESTIONS) return allPlayersFinished15();
+
+    const sp = diffSpec();
+    qAsked[pIdx] = (qAsked[pIdx] || 0) + 1;
+    const oldKey = pos[pIdx];
+    let hitKey = null;
+
+    if (!ok){
+      if (btn) btn.classList.add('bad');
+      scores[pIdx] = Math.max(0, (scores[pIdx] || 0) - sp.penalty);
+      hitKey = oldKey;
+      boomAt(oldKey, true);
+      if (pIdx === (mySlot % pCount)) lastStatusMsg = '';
+    } else {
+      const nextKey = pickNextMove(oldKey, true);
+      const trapIdx = traps.indexOf(nextKey);
+
+      if (trapIdx !== -1){
+        traps.splice(trapIdx, 1);
+        if (!explodedTraps.includes(nextKey)) explodedTraps.push(nextKey);
+        if (btn) btn.classList.add('trap-hit');
+        scores[pIdx] = Math.max(0, (scores[pIdx] || 0) - sp.trapLoss);
+        const fallback = prevPos[pIdx] || P_CFG[pIdx].start;
+        pos[pIdx] = fallback;
+        trails[fallback] = pIdx;
+        hitKey = nextKey;
+        boomAt(nextKey, true);
+        if (pIdx === (mySlot % pCount)) lastStatusMsg = t().trapMsg;
+      } else {
+        if (btn) btn.classList.add('ok');
+        correctCnt[pIdx] = (correctCnt[pIdx] || 0) + 1;
+        scores[pIdx] = (scores[pIdx] || 0) + sp.gain;
+        for (let o = 0; o < pCount; o++){
+          if (o !== pIdx && pos[o] === nextKey && nextKey !== '0,0'){
+            hitKey = nextKey; boomAt(nextKey, true);
+            scores[o] = Math.max(0, (scores[o] || 0) - sp.hitLoss);
+            pos[o] = prevPos[o] || P_CFG[o].start;
+            trails[pos[o]] = o;
+          }
+        }
+        prevPos[pIdx] = oldKey;
+        pos[pIdx] = nextKey;
+        trails[nextKey] = pIdx;
+        if (pIdx === (mySlot % pCount)) lastStatusMsg = '';
+        if (nextKey === '0,0'){
+          boomAt('0,0', true);
+          renderHexes('0,0');
+          renderLb();
+          finishMatch(pIdx, sp.winBonus);
+          return true;
+        }
+      }
+    }
+
+    renderHexes(hitKey);
+    renderLb();
+
+    if (allPlayersFinished15()){
+      finishMatch();
+      return true;
+    }
+    return false;
+  }
+
+  function onAnswer(pIdx, val, btn){
+    if (!matchStarted || ended || answerLock || !playerQs[pIdx]) return;
+    answerLock = true;
+    clearInterval(qTimer); qTimer = null;
+    document.querySelectorAll('.s-btn').forEach(b => b.disabled = true);
+
+    const ok = String(val) === String(playerQs[pIdx].ans);
+    const finished = stepPlayer(pIdx, ok, btn);
+    sendRoomEvent('state', { state: snapshotState() });
+    if (finished) return;
+    unlockAndNextQuestion(pIdx);
+  }
+
+  function syncBotLoop(){
+    clearInterval(botTimer);
+    if (!matchStarted || ended || pCount < 2 || !isHost()) return;
+    botTimer = setInterval(() => {
+      if (!matchStarted || ended || !isHost()) return;
+      const bots = [];
+      for (let i = 0; i < pCount; i++){
+        if (i !== (mySlot % pCount) && (qAsked[i] || 0) < MAX_QUESTIONS) bots.push(i);
+      }
+      if (!bots.length){
+        if (allPlayersFinished15()) finishMatch();
+        return;
+      }
+      const bIdx = bots[randInt(0, bots.length - 1)];
+      const ok = Math.random() < (difficulty === 'EASY' ? 0.65 : difficulty === 'MED' ? 0.55 : 0.45);
+      const finished = stepPlayer(bIdx, ok, null);
+      if ((qAsked[bIdx] || 0) < MAX_QUESTIONS) playerQs[bIdx] = makeQForPlayer(bIdx);
+      sendRoomEvent('state', { state: snapshotState() });
+      if (finished) clearInterval(botTimer);
+    }, 2600);
+  }
+
+  function renderHexes(hitKey=null){
+    const headMap = new Map();
+    for (let i = 0; i < pCount; i++){
+      if (pos[i]) headMap.set(pos[i], i);
+    }
+    const explodedSet = new Set(explodedTraps || []);
+    hexElMap.forEach((el, key)=>{
+      const head = headMap.get(key);
+      const tr = trails[key];
+      const isExploded = explodedSet.has(key);
+      let cls = 'hex' + (key==='0,0'?' center':'');
+      if (isExploded && head === undefined) cls += ' exploded';
+      if (head !== undefined) cls += ` head p${head}`;
+      else if (tr !== null && tr !== undefined && !isExploded) cls += ` trail p${tr}`;
+      if (key === hitKey) cls += ' hit';
+      el.className = cls;
+      el.textContent = key==='0,0' ? '👑' : (head !== undefined ? pTag(head) : (isExploded ? '✕' : ''));
+    });
+  }
+
+  function renderScreen(startNewTimer = false){
+    const wrap = $('screens');
+    const i = mySlot % pCount;
+    const u = t();
+    if (!matchStarted){
+      clearInterval(qTimer); qTimer = null;
+      qDeadline = 0;
+      wrap.innerHTML = `
+        <div class="screen" style="border-color:${P_CFG[i].color}">
+          <div class="lobby-box">
+            <div style="font-size:13px;font-weight:900;color:${P_CFG[i].color}">${pName(i)} (P${i+1}) • ${room}</div>
+            <div style="font-size:12px;color:#cbd5e1">${isHost() ? u.waitHost : u.waitPeer}</div>
+            ${isHost() ? `<button class="btn start" id="btnLobbyStart" type="button">${u.start}</button>` : ''}
+          </div>
+        </div>`;
+      const b = $('btnLobbyStart');
+      if (b) b.onclick = startMatch;
+      return;
+    }
+
+    const q = playerQs[i];
+    if (!q){ wrap.innerHTML = ''; return; }
+    const sp = diffSpec();
+    const dLbl = (DIFF_CFG[q.diff]?.label?.[uiLang]) || q.diff;
+    const asked = Math.min(MAX_QUESTIONS, qAsked[i] || 0);
+    const catText = q.type === 'math' ? `${u.mathCat} • ${dLbl}` : `${q.src} → ${q.dst} • ${dLbl}`;
+    const qText = q.type === 'math' ? formatMathPrompt(q) : q.text;
+    const disabledOpts = elimOpts[i] || [];
+    wrap.innerHTML = '';
+    const panel = document.createElement('div');
+    panel.className = 'screen';
+    panel.style.borderColor = P_CFG[i].color;
+    panel.innerHTML = `
+      <div class="s-top">
+        <span style="color:${P_CFG[i].color}">${pName(i)} (P${i+1})</span>
+        <div class="s-actions">
+          <span id="timerText">${sp.sec}.0s</span>
+          <button class="chip" id="btnElim" type="button">${u.elimBtn} (${elimPts})</button>
+          <button class="chip" id="btnAdElim" type="button">${u.adElim}</button>
+          <span>${asked}/${MAX_QUESTIONS} • ${scores[i] || 0}</span>
+        </div>
+      </div>
+      <div class="timer-bar"><div class="timer-fill" id="timerFill"></div></div>
+      <div class="s-cat">
+        <span>${catText}</span>
+        <span class="trap-note">${lastStatusMsg || u.trapWarn}</span>
+      </div>
+      <div class="s-q">${qText}</div>
+    `;
+    const opts = document.createElement('div');
+    opts.className = 's-opts';
+    q.opts.forEach(opt=>{
+      const btn = document.createElement('button');
+      btn.className = 's-btn' + (disabledOpts.includes(String(opt)) ? ' elim' : '');
+      btn.textContent = opt;
+      btn.disabled = answerLock || asked >= MAX_QUESTIONS;
+      btn.onclick = () => onAnswer(i, opt, btn);
+      opts.appendChild(btn);
+    });
+    panel.appendChild(opts);
+    wrap.appendChild(panel);
+
+    $('btnElim').disabled = answerLock || asked >= MAX_QUESTIONS || elimPts <= 0 || q.opts.filter(o => String(o) !== String(q.ans) && !disabledOpts.includes(String(o))).length === 0;
+    $('btnElim').onclick = eliminateOneOption;
+    $('btnAdElim').onclick = () => {
+      AdManager.showRewarded(() => {
+        elimPts += 1; saveElimPts(); renderScreen(false);
+      });
+    };
+    if (asked < MAX_QUESTIONS){
+      if (startNewTimer || !qDeadline) startQuestionTimer();
+      else {
+        syncTimerDom();
+        if (!qTimer && !answerLock) startQuestionTimer();
+      }
+    }
+  }
+
+  function showWin(winnerIdx){
+    lastWinnerIdx = Math.max(0, winnerIdx);
+    const u = t();
+    const dLbl = (DIFF_CFG[difficulty]?.label?.[uiLang]) || difficulty;
+    const standings = getSortedStandings();
+    renderHexes('0,0');
+    $('mTitle').textContent = `👑 ${pName(lastWinnerIdx)} — ${u.win}`;
+    $('mDesc').textContent = `${room} • ${dLbl} • ${MAX_QUESTIONS} ${u.steps}`;
+    $('mBoard').innerHTML = standings.map((r, i) => `
+      <div class="final-row${r.idx === lastWinnerIdx ? ' win-row' : ''}">
+        <span style="color:${r.color}">${i === 0 ? '👑' : `#${i+1}`} ${r.name}</span>
+        <span>${r.q}/${MAX_QUESTIONS} • ✓${r.ok} • <b>${r.pts}</b></span>
+      </div>
+    `).join('');
+    $('modal').classList.add('show');
+  }
+
+  function applyConfigChange(broadcast=true){
+    if (!isHost() && broadcast) return;
+    srcLang = $('srcLang').value;
+    dstLang = $('dstLang').value;
+    if (srcLang === dstLang){ dstLang = srcLang === 'EN' ? 'TR' : 'EN'; $('dstLang').value = dstLang; }
+    for (let i=0;i<pCount;i++){ playerQs[i] = makeQForPlayer(i); elimOpts[i] = []; }
+    updatePermissionsUI(); syncMatchLayout(); renderScreen(false);
+    if (broadcast) sendRoomEvent('state', { state: snapshotState() });
+  }
+
+  $('playerName').value = myName;
+  $('playerName').oninput = () => {
+    myName = $('playerName').value.trim().slice(0, 12);
+    try { localStorage.setItem(NAME_KEY, myName); } catch {}
+    const slot = mySlot % pCount;
+    playerNames[slot] = myName || P_CFG[slot].name;
+    renderHexes(); renderScreen(false); renderLb();
+    sendRoomEvent('name', { slot, name: playerNames[slot] });
+  };
+  $('uiLangSel').onchange = () => { uiLang = $('uiLangSel').value; try{localStorage.setItem(UI_KEY,uiLang);}catch{} applyUILang(); };
+  $('btnStart').onclick = startMatch;
+  document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { if (!isHost()) return; difficulty = b.dataset.d; applyConfigChange(true); });
+  $('modeMath').onclick = () => { if (!isHost()) return; gameMode = 'MATH'; applyConfigChange(true); };
+  $('modeMix').onclick = () => { if (!isHost()) return; gameMode = 'MIX'; applyConfigChange(true); };
+  $('srcLang').onchange = () => applyConfigChange(true);
+  $('dstLang').onchange = () => applyConfigChange(true);
+  $('btnSwap').onclick = () => {
+    if (!isHost() || gameMode !== 'MIX') return;
+    const tmp = $('srcLang').value; $('srcLang').value = $('dstLang').value; $('dstLang').value = tmp;
+    applyConfigChange(true);
+  };
+  $('btnJoin').onclick = () => connectRoom($('roomCode').value, false);
+  $('btnNewRoom').onclick = () => { connectRoom('HEX' + Math.floor(100+Math.random()*899), true); initMatch(true, false); };
+  $('btnCopy').onclick = async () => {
+    const link = buildShareLink();
+    let ok = false;
+    try { if (navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(link); ok = true; } } catch {}
+    if (!ok){
+      try { const ta = document.createElement('textarea'); ta.value = link; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); document.body.removeChild(ta); } catch {}
+    }
+    $('roomStatus').textContent = ok ? `${t().copied}: ${room}` : link;
+  };
+  document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{
+    if (!isHost()) return;
+    pCount = Number(b.dataset.n);
+    mySlot = mySlot % pCount;
+    $('btnSlot').textContent = `${t().me}: P${mySlot+1}`;
+    document.querySelectorAll('[data-n]').forEach(x=>x.classList.toggle('on', Number(x.dataset.n)===pCount));
+    initMatch(true, false);
+  });
+  $('btnSlot').onclick = () => {
+    mySlot = (mySlot + 1) % pCount;
+    if (myName){ playerNames[mySlot] = myName; sendRoomEvent('name', { slot: mySlot, name: myName }); }
+    $('btnSlot').textContent = `${t().me}: P${mySlot+1}`;
+    renderHexes(); renderScreen(false); renderLb();
+  };
+  $('btnRandSlot').onclick = () => assignRandomSlots(true);
+  $('mRewardBtn').onclick = () => {
+    $('mRewardBtn').disabled = true;
+    AdManager.showRewarded(() => {
+      elimPts += 1; saveElimPts();
+      $('mDesc').textContent += ' (+1 Elim)';
+      renderScreen(false);
+    });
+  };
+  $('mBtn').onclick = async () => {
+    if (bumpMatchCount()) await AdManager.showInterstitial();
+    initMatch(true, false);
+  };
+
+  populateLangSelects();
+  mountHexStage();
+  connectRoom(room, true);
+  initMatch(false, false);
+  applyUILang();
+  AdManager.init();
+})();
+</script>
+</body>
+</html>
